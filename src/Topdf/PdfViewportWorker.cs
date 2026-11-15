@@ -5,7 +5,7 @@ using System.Text.Json;
 
 namespace Topdf;
 
-internal sealed class PdfViewportWorker : IDisposable
+internal sealed class PdfViewportWorker(bool preview = false) : IDisposable
 {
     readonly SemaphoreSlim requests = new(1);
     Process? process;
@@ -27,7 +27,7 @@ internal sealed class PdfViewportWorker : IDisposable
         };
         info.Environment["PYTHONUTF8"] = "1";
         info.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "engines", "pdf_viewport.py"));
-        info.ArgumentList.Add("--serve");
+        info.ArgumentList.Add(preview ? "--serve-preview" : "--serve");
         var worker = Process.Start(info) ?? throw new IOException("PDF 화면 렌더링 엔진 실행 실패");
         worker.ErrorDataReceived += (_, _) => { };
         worker.BeginErrorReadLine();

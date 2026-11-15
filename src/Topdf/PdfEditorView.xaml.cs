@@ -71,7 +71,7 @@ public partial class PdfEditorView : UserControl
     {
         InitializeComponent();
         RefreshPagePane();
-        if(!BuildFeatures.SmartEnabled)PageOcrMenuItem.Visibility=Visibility.Collapsed; InitializeRibbon();InitializeEditCommands(); input = Path.GetFullPath(pdf);
+        InitializeRibbon();InitializeEditCommands(); input = Path.GetFullPath(pdf);
         suggestedName = Path.GetFileNameWithoutExtension(displayName ?? input) + "_수정.pdf";
 
         EnableEditing(false);
@@ -143,6 +143,15 @@ public partial class PdfEditorView : UserControl
         ApplyInlineText();
         if(int.TryParse(EditPageNumber.Text,out var number))await NavigateToPageAsync(number);
         else EditStatus.Text=$"1~{plan.Pages.Count} 사이의 페이지 번호를 입력하세요.";
+    }
+    internal async void NavigateAdjacentPage(int offset)
+    {
+        var selected = EditPages.SelectedIndex;
+        var target = selected + offset;
+        if (selected < 0 || target < 0 || target >= plan.Pages.Count) return;
+        try { await NavigateToPageAsync(target + 1); }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { EditStatus.Text = ex.Message; }
     }
     public async Task NavigateToPageAsync(int number)
     {

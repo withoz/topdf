@@ -4,6 +4,7 @@ $root=Split-Path -Parent $PSScriptRoot
 $vendor=Join-Path $root 'src/Topdf/engines/vendor'
 $manifest=Get-Content (Join-Path $PSScriptRoot 'smart-engines.lock.json') -Raw | ConvertFrom-Json
 foreach($file in $manifest.files){
+    if($file.path -like '*.gguf'){continue}
     $target=Join-Path $vendor $file.path
     New-Item -ItemType Directory -Force (Split-Path -Parent $target) | Out-Null
     if(-not (Test-Path -LiteralPath $target)) {Invoke-WebRequest $file.url -OutFile $target}
@@ -25,4 +26,4 @@ foreach($target in @((Join-Path $vendor 'llama'),(Join-Path $vendor 'tesseract')
     }
     'Microsoft Visual C++ application-local CRT. Original Microsoft licenses apply. See https://learn.microsoft.com/cpp/windows/redistributing-visual-cpp-files and https://visualstudio.microsoft.com/license-terms/' | Set-Content (Join-Path $target 'NOTICE-Microsoft-CRT.txt')
 }
-Write-Host 'Smart engines verified: Tesseract kor+eng, llama.cpp CPU, Qwen2.5 0.5B. No document data is uploaded.'
+Write-Host 'Smart engines verified: Tesseract kor+eng and llama.cpp CPU. The model can be installed from TOPDF.'

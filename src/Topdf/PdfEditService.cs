@@ -120,6 +120,10 @@ public static partial class PdfEditService
     public static Task<string> RenderAsync(string source, string folder, int page, int rotation, CancellationToken cancellation, PdfEditPlan? plan = null, int maxSize=1800) =>
         RenderCoreAsync(source,folder,page,rotation,cancellation,plan,maxSize,null,null);
 
+    internal static Task<string> RenderFilePreviewAsync(string source, string folder, PdfViewportWorker worker, CancellationToken cancellation) =>
+        RenderViewportAsync(source, folder, 0, 0, cancellation, null,
+            (1200, new System.Windows.Rect(0, 0, 1, 1)), worker);
+
     internal static Task<string> RenderViewportAsync(string source, string folder, int page, int rotation, CancellationToken cancellation, PdfEditPlan? plan, (double Pixels, System.Windows.Rect Bounds) region, PdfViewportWorker worker) =>
         RenderCoreAsync(source,folder,page,rotation,cancellation,plan,1800,region,worker);
 
@@ -184,6 +188,26 @@ public static partial class PdfEditService
             throw;
         }
     }
+    public static async Task CombineAsync(IReadOnlyList<string> sources, string folder, string destination, CancellationToken cancellation)
+    {
+        var output=Path.Combine(folder,Guid.NewGuid().ToString("N")+".pdf");
+        try {
+            await RunAsync(["combine",sources[0],output,..sources.Skip(1).SelectMany(path=>new[]{"--input",path})],cancellation);
+            await SaveNewAsync(output,destination,cancellation);
+        } finally {TryRemoveTemporaryFile(output);}
+    }
+
+    internal static void RequireNewPdfDestination(Microsoft.Win32.SaveFileDialog dialog, System.Windows.Window owner)
+    {
+        dialog.OverwritePrompt = false;
+        dialog.FileOk += (_, e) => {
+            if (!File.Exists(dialog.FileName)) return;
+            e.Cancel = true;
+            System.Windows.MessageBox.Show(owner, "이미 같은 이름의 파일이 있습니다. 새 파일 이름을 입력하세요.",
+                dialog.Title, System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
+        };
+    }
+
     public static async Task SaveNewAsync(string source, string destination, CancellationToken cancellation)
     {
         // CreateNew rejects source aliases/hardlinks and all existing output files.
@@ -197,7 +221,7 @@ public static partial class PdfEditService
             }
         } catch { if (created) File.Delete(destination); throw; }
     }
-    static void TryRemoveTemporaryFile(string path)
+    internal static void TryRemoveTemporaryFile(string path)
     {
         try { File.Delete(path); }
         catch(IOException) {}

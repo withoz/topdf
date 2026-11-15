@@ -178,18 +178,8 @@ public partial class PdfEditorView
             Clipboard.SetText(text);
             ShowRegionResult("영역 텍스트 복사", text);
         });
-        if (BuildFeatures.SmartEnabled) {
-            Add("영역 OCR", async () => ShowRegionResult("영역 OCR",
-                await DocumentIntelligence.ReadRegionAsync(source, work, page, bounds, width, height, lifetime.Token)));
-            Add("영역 요약", async () => {
-                var token = lifetime.Token;
-                var text = await PdfEditService.ReadRegionTextAsync(source, work, page.SourceIndex, page.Rotation, bounds, token);
-                if (string.IsNullOrWhiteSpace(text))
-                    text = await DocumentIntelligence.ReadRegionAsync(source, work, page, bounds, width, height, token);
-                if (string.IsNullOrWhiteSpace(text)) { ShowPageOperationError("요약할 텍스트를 찾지 못했습니다."); return; }
-                ShowRegionResult("영역 요약", await LocalDocumentAi.SummarizeRegionAsync(text, token));
-            });
-        }
+        Add("영역 OCR", async () => ShowRegionResult("영역 OCR",
+            await DocumentIntelligence.ReadRegionAsync(source, work, page, bounds, width, height, lifetime.Token)));
         menu.IsOpen = true;
         return true;
     }

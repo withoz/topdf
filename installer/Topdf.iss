@@ -32,11 +32,7 @@ SignedUninstaller=yes
 #ifdef NasApproval
 OutputBaseFilename=TOPDF-Setup-{#AppVersion}-NAS-Approval-win-x64
 #else
-#ifdef NoSmart
-OutputBaseFilename=TOPDF-Setup-{#AppVersion}-NoSmart-win-x64
-#else
 OutputBaseFilename=TOPDF-Setup-{#AppVersion}-win-x64-preview
-#endif
 #endif
 #endif
 SetupIconFile=..\src\Topdf\Assets\topdf.ico
@@ -55,19 +51,13 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [Tasks]
 Name: "desktopicon"; Description: "바탕 화면 바로가기 만들기"; Flags: unchecked
 Name: "associations"; Description: "연결 프로그램 목록에 TOPDF 추가 (기본 앱 유지)"; Flags: unchecked
-#ifdef NasApproval
-[InstallDelete]
-Type: files; Name: "{app}\engines\document_tools.py"
-Type: files; Name: "{app}\engines\__pycache__\document_tools.*.pyc"
-Type: filesandordirs; Name: "{app}\engines\vendor\llama"
-Type: filesandordirs; Name: "{app}\engines\vendor\tesseract"
-#endif
 [Files]
 Source: "{#PackageDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#Bootstrapper}"; DestDir: "{tmp}"; Flags: deleteafterinstall
 [Icons]
 Name: "{group}\TOPDF"; Filename: "{app}\Topdf.exe"
 Name: "{autodesktop}\TOPDF"; Filename: "{app}\Topdf.exe"; Tasks: desktopicon
+Name: "{usersendto}\TOPDF로 PDF 결합"; Filename: "{app}\Topdf.exe"; Parameters: "--combine-pdf"; Tasks: associations
 [Registry]
 Root: HKCU; Subkey: "Software\Classes\Applications\Topdf.exe"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "TOPDF"; Flags: uninsdeletekey; Tasks: associations
 Root: HKCU; Subkey: "Software\Classes\Applications\Topdf.exe\shell\open\command"; ValueType: string; ValueData: """{app}\Topdf.exe"" ""%1"""; Tasks: associations
@@ -94,10 +84,33 @@ Root: HKCU; Subkey: "Software\Classes\.dxf\OpenWithProgids"; ValueType: string; 
 Root: HKCU; Subkey: "Software\Classes\Applications\Topdf.exe\SupportedTypes"; ValueType: string; ValueName: ".dxf"; ValueData: ""; Tasks: associations
 Root: HKCU; Subkey: "Software\Classes\.pdf\OpenWithProgids"; ValueType: string; ValueName: "TOPDF.Document"; ValueData: ""; Flags: uninsdeletevalue; Tasks: associations
 Root: HKCU; Subkey: "Software\Classes\Applications\Topdf.exe\SupportedTypes"; ValueType: string; ValueName: ".pdf"; ValueData: ""; Tasks: associations
+Root: HKCU; Subkey: "Software\Classes\TOPDF.Document\shellex\{{8895b1c6-b41f-4c1c-a562-0d564250836f}"; ValueType: string; ValueData: "{code:GetPdfPreviewHandler}"; Tasks: associations; Check: HasPdfPreviewHandler; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\Applications\Topdf.exe\shellex\{{8895b1c6-b41f-4c1c-a562-0d564250836f}"; ValueType: string; ValueData: "{code:GetPdfPreviewHandler}"; Tasks: associations; Check: HasPdfPreviewHandler; Flags: uninsdeletekey
 [Run]
 Filename: "{tmp}\MicrosoftEdgeWebview2Setup.exe"; Parameters: "/silent /install"; StatusMsg: "PDF 미리보기 구성 요소 준비 중 (인터넷 필요)…"; Check: NeedsWebView2; Flags: waituntilterminated
 Filename: "{app}\Topdf.exe"; Description: "TOPDF 실행"; Flags: nowait postinstall skipifsilent
 [Code]
+function IsPdfPreviewHandlerAvailable(Handler: String): Boolean;
+var DllPath: String;
+begin
+  Result := (Length(Handler) = 38) and
+    RegQueryStringValue(HKCR, 'CLSID\' + Handler + '\InprocServer32', '', DllPath) and
+    FileExists(RemoveQuotes(DllPath));
+end;
+function GetPdfPreviewHandler(Param: String): String;
+var Handler: String;
+begin
+  Result := '';
+  if RegQueryStringValue(HKCR, '.pdf\shellex\{8895b1c6-b41f-4c1c-a562-0d564250836f}', '', Handler) and
+     IsPdfPreviewHandlerAvailable(Handler) then
+    Result := Handler;
+  if (Result = '') and IsPdfPreviewHandlerAvailable('{3A84F9C2-6164-485C-A7D9-4B27F8AC009E}') then
+    Result := '{3A84F9C2-6164-485C-A7D9-4B27F8AC009E}';
+end;
+function HasPdfPreviewHandler: Boolean;
+begin
+  Result := GetPdfPreviewHandler('') <> '';
+end;
 function NeedsWebView2: Boolean;
 var Version: String;
 begin

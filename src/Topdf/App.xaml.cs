@@ -69,7 +69,8 @@ public partial class App : Application
             approval.AddUpdateMenu(window, window.HelpMenu);
             _ = MonitorApprovalAsync(approval, window);
         }
-        if (e.Args.Length > 0) await window.OpenFromShellAsync(e.Args);
+        if (e.Args.FirstOrDefault() == "--combine-pdf") await window.CombinePdfAsync(e.Args.Skip(1));
+        else if (e.Args.Length > 0) await window.OpenFromShellAsync(e.Args);
     }
     static async Task MonitorApprovalAsync(NasApproval approval,MainWindow window)
     {

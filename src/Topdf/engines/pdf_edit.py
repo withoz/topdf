@@ -7,7 +7,7 @@ import math
 import re
 import sys
 from pathlib import Path
-from contextlib import closing
+from contextlib import closing, ExitStack
 from xml.sax.saxutils import escape
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -383,6 +383,20 @@ def append_pages(source, extra, target):
         open_source(target, output)
 
 
+def combine_pdfs(sources, target):
+    if len(sources) < 2:
+        raise ValueError('결합할 PDF를 두 개 이상 선택하세요.')
+    writer = PdfWriter()
+    with ExitStack() as stack:
+        for source in sources:
+            stream = stack.enter_context(source.open('rb'))
+            writer.append(open_source(source, stream), import_outline=True)
+            if len(writer.pages) > 500:
+                raise ValueError('결합 결과는 500쪽 이하여야 합니다.')
+        with target.open('xb') as output:
+            writer.write(output)
+
+
 def region_text(source, index, rotation, bounds):
     x, y, w, h = bounds
     with source.open('rb') as stream:
@@ -399,11 +413,12 @@ def region_text(source, index, rotation, bounds):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('operation', choices=['inspect', 'render', 'text', 'region-text', 'export', 'append'])
+    parser.add_argument('operation', choices=['inspect', 'render', 'text', 'region-text', 'export', 'append', 'combine'])
     parser.add_argument('source', type=Path); parser.add_argument('output', type=Path)
     parser.add_argument('--page', type=int, default=0); parser.add_argument('--rotation', type=int, default=0)
     parser.add_argument('--plan', type=Path)
     parser.add_argument('--append', type=Path)
+    parser.add_argument('--input', type=Path, action='append', default=[])
     parser.add_argument('--include-invisible', action='store_true')
     parser.add_argument('--bounds', nargs=4, type=float)
     parser.add_argument('--region', nargs=5, type=float)
@@ -420,6 +435,7 @@ def main():
         args.output.write_text(json.dumps(text, ensure_ascii=False), encoding='utf-8')
     elif args.operation == 'render': render(args.source, args.page, args.rotation, args.output, args.plan, args.max_size, args.region)
     elif args.operation == 'append': append_pages(args.source, args.append, args.output)
+    elif args.operation == 'combine': combine_pdfs([args.source, *args.input], args.output)
     else: export(args.source, args.plan, args.output)
 
 

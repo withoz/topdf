@@ -28,9 +28,11 @@ public static class InstallationVerifier
             var hashes = sources.ToDictionary(p => p, Hash);
             window = new MainWindow(preferSharedPageEditor:true);
             window.Show();
-            if(!BuildFeatures.SmartEnabled && (window.FindName("SmartToggle") is not System.Windows.Controls.Primitives.ToggleButton { Visibility: Visibility.Collapsed }
-                || File.Exists(Path.Combine(AppContext.BaseDirectory,"engines","document_tools.py"))))
-                throw new InvalidOperationException("스마트 기능 제외 설정을 확인하지 못했습니다.");
+            if (window.FindName("SmartToggle") is not System.Windows.Controls.Primitives.ToggleButton { Visibility: Visibility.Visible }
+                || window.FindName("FindTextToggle") is not System.Windows.Controls.Primitives.ToggleButton { Visibility: Visibility.Visible }
+                || !File.Exists(Path.Combine(AppContext.BaseDirectory, "engines", "document_tools.py"))
+                || !File.Exists(Path.Combine(AppContext.BaseDirectory, "engines", "vendor", "tesseract", "tesseract50.dll")))
+                throw new InvalidOperationException("Smart 도구 또는 검색·OCR 엔진 구성을 확인하지 못했습니다.");
             await window.OpenFilesAsync(sources);
             var files = (DataGrid)window.FindName("Files");
             success = true;
@@ -68,7 +70,7 @@ public static class InstallationVerifier
         } catch (Exception ex) { error = ex.Message; success = false; }
         finally { window?.Close(); }
         if (!reportAllowed) { Console.Error.WriteLine(error); return 1; }
-        var report = new { schemaVersion = 1, success, error, smartEnabled = BuildFeatures.SmartEnabled, appVersion = typeof(App).Assembly.GetName().Version?.ToString(), appSha256 = Hash(typeof(App).Assembly.Location), bundledPython = File.Exists(Path.Combine(AppContext.BaseDirectory, "runtime", "python", "python.exe")), results };
+        var report = new { schemaVersion = 1, success, error, smartEnabled = true, appVersion = typeof(App).Assembly.GetName().Version?.ToString(), appSha256 = Hash(typeof(App).Assembly.Location), bundledPython = File.Exists(Path.Combine(AppContext.BaseDirectory, "runtime", "python", "python.exe")), results };
         try {
             // Never overwrite an existing diagnostic or source file, including on failure.
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(reportFile))!);

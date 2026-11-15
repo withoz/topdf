@@ -17,7 +17,7 @@ foreach($file in @($Compiler,(Join-Path $PythonRuntime 'python.exe'),$Bootstrapp
     if(-not (Test-Path -LiteralPath $file)){throw "Missing build prerequisite: $file. See docs/INSTALLER.md"}
 }
 if((Get-AuthenticodeSignature $Bootstrapper).Status -ne 'Valid'){throw 'Invalid WebView2 bootstrapper signature'}
-foreach($relative in @('rhwp/rhwp.exe','office2pdf/office2pdf.exe','libredwg/dwg2dxf.exe','libredwg/COPYING','ream/index.html','ream/ream.bundle.mjs','tesseract/tesseract50.dll','tesseract/tessdata/kor.traineddata','tesseract/msvcp140.dll','llama/llama-server.exe','llama/models/qwen2.5-0.5b-instruct-q4_k_m.gguf')){
+foreach($relative in @('rhwp/rhwp.exe','office2pdf/office2pdf.exe','libredwg/dwg2dxf.exe','libredwg/COPYING','ream/index.html','ream/ream.bundle.mjs','tesseract/tesseract50.dll','tesseract/tessdata/kor.traineddata','tesseract/msvcp140.dll','llama/llama-server.exe')){
     if(-not (Test-Path -LiteralPath (Join-Path $root "src/Topdf/engines/vendor/$relative"))){throw "Missing conversion engine: $relative. Run scripts/Setup-Engines.ps1 first."}
 }
 $layoutMetadata=Join-Path $root 'src/Topdf/engines/vendor/rhwp/topdf-layout.json'

@@ -7,21 +7,19 @@
     <Nullable>enable</Nullable>
     <Version>0.4.1</Version>
     <ApplicationIcon>Assets/topdf.ico</ApplicationIcon>
-  </PropertyGroup>
-  <PropertyGroup Condition="'$(TopdfSmart)' == 'false'">
-    <DefineConstants>$(DefineConstants);TOPDF_NO_SMART</DefineConstants>
-    <TopdfExcludedEngines>engines/vendor/llama/**/*;engines/vendor/tesseract/**/*</TopdfExcludedEngines>
+    <TopdfExcludedEngines>engines/vendor/llama/models/**/*.gguf</TopdfExcludedEngines>
   </PropertyGroup>
   <ItemGroup Condition="'$(TopdfApprovalUrl)' != ''">
     <AssemblyMetadata Include="TopdfApprovalUrl" Value="$(TopdfApprovalUrl)" />
     <AssemblyMetadata Include="TopdfApprovalPin" Value="$(TopdfApprovalPin)" />
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="../../scripts/smart-engines.lock.json" LogicalName="Topdf.SmartEngines" />
     <Resource Include="Assets/topdf-logo.png" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4314.35" />
     <PackageReference Include="MiniPdf" Version="0.43.2" />
     <Content Include="engines/convert.py" CopyToOutputDirectory="PreserveNewest" />
-    <Content Condition="'$(TopdfSmart)' != 'false'" Include="engines/document_tools.py" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="engines/document_tools.py" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="engines/pdf_typography.py" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="engines/pdf_text_edit.py" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="engines/office_export.py" CopyToOutputDirectory="PreserveNewest" />

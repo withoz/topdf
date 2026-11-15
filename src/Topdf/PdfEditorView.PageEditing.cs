@@ -133,28 +133,45 @@ public partial class PdfEditorView
         CommitPageArrangement(before,index);
     }
 
+    internal Func<string,Task>? OpenExtractedPdfAsync { get; set; }
+
     async void ExtractSelectedPages(object sender,RoutedEventArgs e)
     {
         if(IsBusy||info==null)return;
         ApplyInlineText();
         var pages=SelectedPages();
         if(pages.Count==0)return;
-        var dialog=new SaveFileDialog{Title="선택 쪽 추출",Filter="PDF|*.pdf",FileName=Path.GetFileNameWithoutExtension(suggestedName)+"-추출.pdf"};
+        var dialog=new SaveFileDialog{
+            Title=$"선택한 {pages.Count}쪽을 PDF로 추출",
+            Filter="PDF|*.pdf",
+            DefaultExt=".pdf",
+            FileName=Path.GetFileNameWithoutExtension(input)+"-추출.pdf",
+            InitialDirectory=Path.GetDirectoryName(Path.GetFullPath(input))
+        };
+        PdfEditService.RequireNewPdfDestination(dialog, DialogOwner);
         if(dialog.ShowDialog(DialogOwner)!=true)return;
         var copy=PdfEditService.Clone(plan);
         copy.Pages=pages.Select(page=>copy.Pages[plan.Pages.IndexOf(page)]).ToList();
         saving=true;EnableEditing(false);
+        string? extracted=null;
         try {
-            var pdf=await PdfEditService.ExportAsync(snapshot,work,copy,lifetime.Token);
-            await PdfEditService.SaveNewAsync(pdf,dialog.FileName,lifetime.Token);
+            extracted=await PdfEditService.ExportAsync(snapshot,work,copy,lifetime.Token);
+            await PdfEditService.SaveNewAsync(extracted,dialog.FileName,lifetime.Token);
+        } catch(OperationCanceledException) {return;}
+        catch(Exception ex){ShowPageOperationError(ex.Message);return;}
+        finally {
+            if(extracted!=null)PdfEditService.TryRemoveTemporaryFile(extracted);
+            saving=false;EnableEditing(true);
+        }
+
+        try {
+            if(OpenExtractedPdfAsync is {} open)await open(dialog.FileName);
         } catch(OperationCanceledException) {}
-        catch(Exception ex){ShowPageOperationError(ex.Message);}
-        finally {saving=false;EnableEditing(true);}
+        catch(Exception ex){ShowPageOperationError("추출 PDF는 저장했지만 자동으로 열 수 없습니다: "+ex.Message);}
     }
 
     async void RunPageOcr(object sender,RoutedEventArgs e)
     {
-        if(!BuildFeatures.SmartEnabled)return;
         if(IsBusy||info==null||Page==null)return;
         if(SourceTextItems.Any()){ShowPageOperationError("현재 쪽에 이미 선택할 수 있는 텍스트가 있습니다.");return;}
         ApplyInlineText();

@@ -54,10 +54,7 @@ public partial class MainWindow : Window
     readonly bool preferSharedPageEditor;
     public MainWindow() : this(false) { }
     public MainWindow(bool preferSharedPageEditor) { this.preferSharedPageEditor=preferSharedPageEditor; InitializeComponent();
-        if(!BuildFeatures.SmartEnabled) {
-            SmartToggle.Visibility=Visibility.Collapsed;
-            QualityColumn.Visibility=Visibility.Collapsed;
-        }
+        MouseNavigation.Attach(this, offset => pdfEditor?.NavigateAdjacentPage(offset));
         Files.ItemsSource = jobs; DocumentTabs.ItemsSource = jobs; Closing += (_, e) => { if (pdfEditor != null && !pdfEditor.CanClose()) { e.Cancel = true; return; } if (active != null) { active.Cancel(); e.Cancel = true; Summary.Text = "변환 취소 중입니다. 완료 후 창을 닫아 주세요."; } if (exporting) { e.Cancel = true; Summary.Text = "PDF 저장 중입니다. 완료 후 창을 닫아 주세요."; } }; Closed += (_, _) => { closed = true; pdfEditor?.DisposeEditor(); lifetime.Cancel(); LocalAiHost.Stop(); folderAutomation?.Dispose(); previewVersion++; PdfViewer.Dispose(); }; }
     public void Add(IEnumerable<string> paths)
     {
@@ -151,15 +148,16 @@ public partial class MainWindow : Window
         if (ParentOf<CheckBox>(e.OriginalSource as DependencyObject) != null) return;
         if (ParentOf<DataGridRow>(e.OriginalSource as DependencyObject)?.Item is FileJob { Pdf: not null }) SetMenuOpen(false);
     }
+    string? lastOpenFolder;
+
     async void AddFiles(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFileDialog {
-            Multiselect = true,
-            Title = "파일 열기",
-            Filter = CreateOpenFileFilter(),
-            FilterIndex = 1
-        };
-        if(dialog.ShowDialog(this)==true)await OpenFilesAsync(dialog.FileNames);
+        var initial = lastOpenFolder ?? Path.GetDirectoryName(SelectedJob?.Source)
+            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+        var dialog = new OpenDocumentWindow(CreateOpenFileFilter(), initial) { Owner = this };
+        if (dialog.ShowDialog() != true) return;
+        lastOpenFolder = dialog.CurrentDirectory;
+        await OpenFilesAsync(dialog.FileNames);
     }
 
     string CreateOpenFileFilter()

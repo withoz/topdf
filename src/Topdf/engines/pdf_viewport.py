@@ -22,7 +22,7 @@ def render_to_file(page, rotation, region, output):
         bitmap.to_pil().save(output, format='BMP')
 
 
-def serve():
+def serve(preview=False):
     import json
     import os
     import sys
@@ -36,6 +36,13 @@ def serve():
             try:
                 source, output, index, rotation, *region = json.loads(line)
                 index = int(index)
+                if preview:
+                    # Release the source before returning so the file picker can rename it.
+                    with pdfium.PdfDocument(source) as preview_document:
+                        with closing(preview_document[index]) as preview_page:
+                            render_to_file(preview_page, rotation, region, output)
+                    print("ok", flush=True)
+                    continue
                 stat = os.stat(source)
                 identity = source, stat.st_size, stat.st_mtime_ns
                 if cached_source != identity:
@@ -68,8 +75,8 @@ def serve():
 def main():
     import sys
 
-    if sys.argv[1:] == ["--serve"]:
-        serve()
+    if len(sys.argv) == 2 and sys.argv[1] in ("--serve", "--serve-preview"):
+        serve(preview=sys.argv[1] == "--serve-preview")
         return
     source, output, index, rotation, *region = sys.argv[1:]
     with pdfium.PdfDocument(source) as document:

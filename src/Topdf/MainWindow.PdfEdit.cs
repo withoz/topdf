@@ -33,6 +33,7 @@ public partial class MainWindow
         if(pdfEditor!=null){if(string.Equals(editorSource,source,StringComparison.OrdinalIgnoreCase))return;if(!pdfEditor.CanClose())return;EndPdfEditing();}
         var editor=new PdfEditorView(source,name,fitOnOpen:preferSharedPageEditor);pdfEditor=editor;editorSource=source;editorJob=SelectedJob;
         var job=editorJob;
+        editor.OpenExtractedPdfAsync=path=>OpenExtractedPdfInTabAsync(editor,path);
         editor.EditStateChanged+=(_,_)=>{if(job!=null)job.HasUnsavedEdits=editor.HasUnsavedEdits;};
         editor.Saved+=async(_,_)=>{
             if(!ReferenceEquals(pdfEditor,editor))return;var result=editor.ResultPath;EndPdfEditing();
@@ -68,6 +69,25 @@ public partial class MainWindow
             Summary.Text="선·글자 도구로 편집 · Esc로 선택";
         } catch(OperationCanceledException) {} catch(Exception ex){if(ReferenceEquals(pdfEditor,editor))Summary.Text="PDF 편집 준비 실패: "+ex.Message;}
     }
+    async Task OpenExtractedPdfInTabAsync(PdfEditorView editor,string path)
+    {
+        // Let the thumbnail context menu and save dialog finish restoring focus first.
+        await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
+        if(closed)return;
+        path=Path.GetFullPath(path);
+        if(!File.Exists(path))throw new FileNotFoundException("저장된 추출 PDF를 찾을 수 없습니다.",path);
+        Add([path]);
+        var extracted=jobs.First(job=>string.Equals(job.Source,path,StringComparison.OrdinalIgnoreCase));
+        RememberOpenedFiles([path]);
+        if(ReferenceEquals(pdfEditor,editor) && !CanChangeDocument(extracted)){
+            Summary.Text="추출 PDF를 새 탭에 추가했습니다. 원본 저장 확인 후 해당 탭을 선택하세요.";
+            return;
+        }
+        if(ReferenceEquals(Files.SelectedItem,extracted))await ShowPreviewAsync(extracted);
+        else Files.SelectedItem=extracted;
+        SetMenuOpen(false);
+    }
+
     async Task NavigateUnifiedPreviewAsync(string pdf,int page,double zoom)
     {
         viewerInitialization??=InitializeViewerAsync();await viewerInitialization;if(closed)return;

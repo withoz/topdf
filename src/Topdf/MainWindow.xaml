@@ -10,6 +10,9 @@
     <ContentControl x:Name="WindowActionsHost" DockPanel.Dock="Right" VerticalAlignment="Center">
      <StackPanel x:Name="WindowActions" Orientation="Horizontal">
       <Button x:Name="EditPdfButton" Visibility="Collapsed" Content="수정" Click="EditPdf"/>
+      <ToggleButton x:Name="FindTextToggle" Width="30" Height="26" Padding="4" Margin="4,0,0,0" VerticalAlignment="Center" Foreground="#263C50" ToolTip="글자 찾기" AutomationProperties.Name="글자 찾기">
+       <Path Width="16" Height="16" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M11.5,6.5 A5,5 0 1 1 1.5,6.5 A5,5 0 1 1 11.5,6.5 M10,10 L14.5,14.5"/>
+      </ToggleButton>
       <ToggleButton x:Name="SmartToggle" Content="스마트" Padding="7,2" Height="26" Margin="4,0" VerticalAlignment="Center"/>
       <Button x:Name="FullscreenButton" Content="전체 화면  F11" Click="ToggleFullscreen" Padding="7,2" Height="26" Margin="0,0,4,0" VerticalAlignment="Center"/>
      </StackPanel>
@@ -18,6 +21,7 @@
     <Menu x:Name="MainMenu" Background="#F5F7FA" Padding="4,1">
      <MenuItem Header="파일(_F)" SubmenuOpened="FileMenuOpened">
       <MenuItem Header="열기(_O)…" InputGestureText="Ctrl+O" Click="AddFiles"/>
+      <MenuItem Header="PDF 파일 결합…" Click="CombinePdf"/>
       <MenuItem Header="열린 파일 목록" InputGestureText="Ctrl+M" Click="OpenMenu"/>
       <MenuItem Header="복구 파일 열기…" Click="OpenRecovery"/>
       <Separator/>
@@ -144,37 +148,92 @@
    </Border>
   </Popup>
 
-  <Popup x:Name="SmartPopup" IsOpen="{Binding IsChecked, ElementName=SmartToggle, Mode=TwoWay}" PlacementTarget="{Binding ElementName=SmartToggle}" Placement="Bottom" HorizontalOffset="-400" StaysOpen="False" AllowsTransparency="True" VerticalOffset="8">
+  <Popup x:Name="FindTextPopup" IsOpen="{Binding IsChecked, ElementName=FindTextToggle, Mode=TwoWay}" Opened="FindTextOpened" PlacementTarget="{Binding ElementName=FindTextToggle}" Placement="Bottom" HorizontalOffset="-380" StaysOpen="False" AllowsTransparency="True" VerticalOffset="8">
+   <Border Width="440" Height="340" MaxHeight="{Binding ActualHeight, ElementName=PreviewHost}" Padding="14" CornerRadius="8" BorderBrush="#CCD6E2" BorderThickness="1" Background="White" PreviewKeyDown="FindTextKeyDown">
+    <Grid>
+     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+     <TextBlock Text="글자 찾기" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,10"/>
+     <DockPanel Grid.Row="1"><Button Content="검색" Click="SearchDocuments" DockPanel.Dock="Right" Padding="10,5" Margin="8,0,0,8"/><TextBox x:Name="SearchQuery" Margin="0,0,0,8" VerticalContentAlignment="Center" AutomationProperties.Name="찾을 단어"/></DockPanel>
+     <TextBlock x:Name="SearchNotice" Grid.Row="2" TextWrapping="Wrap" Foreground="#607080" Margin="0,0,0,8"/>
+     <ListBox x:Name="SearchResults" Grid.Row="3" MouseDoubleClick="OpenEvidence" ItemTemplate="{StaticResource SmartEvidenceTemplate}" ItemContainerStyle="{StaticResource SmartEvidenceItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
+    </Grid>
+   </Border>
+  </Popup>
+  <Popup x:Name="SmartPopup" IsOpen="{Binding IsChecked, ElementName=SmartToggle, Mode=TwoWay}" Opened="SmartPopupOpened" PlacementTarget="{Binding ElementName=SmartToggle}" Placement="Bottom" HorizontalOffset="-400" StaysOpen="False" AllowsTransparency="True" VerticalOffset="8">
    <Border Width="480" Height="460" MaxHeight="{Binding ActualHeight, ElementName=PreviewHost}" Padding="10" CornerRadius="8" BorderBrush="#CCD6E2" BorderThickness="1" Background="White" PreviewKeyDown="HandleShortcuts">
-    <TabControl>
-     <TabItem Header="점검"><Grid Margin="8"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-      <StackPanel Orientation="Horizontal"><Button Content="문서 점검" Click="RefreshQuality" Padding="10,5" Margin="0,0,8,8"/><Button Content="스캔 문자 읽기 (OCR)" Click="RunOcr" Padding="10,5" Margin="0,0,0,8"/></StackPanel>
+    <DockPanel>
+     <DockPanel DockPanel.Dock="Top" Margin="8,4,8,12" LastChildFill="True">
+      <Button x:Name="SmartBack" Content="← 스마트 홈" Click="ShowSmartHome" Padding="8,4" Margin="0,0,12,0" Visibility="Collapsed"/>
+      <TextBlock Text="{Binding SelectedItem.Header, ElementName=SmartPages}" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/>
+     </DockPanel>
+     <TabControl x:Name="SmartPages">
+      <TabControl.Template>
+       <ControlTemplate TargetType="TabControl">
+        <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent"/>
+       </ControlTemplate>
+      </TabControl.Template>
+     <TabItem x:Name="SmartHomePage" Header="스마트 도구">
+      <ScrollViewer VerticalScrollBarVisibility="Auto">
+       <StackPanel Margin="8,0,8,8">
+        <StackPanel.Resources>
+         <Style x:Key="SmartAction" TargetType="Button">
+          <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+          <Setter Property="Padding" Value="12,9"/>
+          <Setter Property="Margin" Value="0,0,0,8"/>
+         </Style>
+        </StackPanel.Resources>
+        <Button Style="{StaticResource SmartAction}" Tag="SmartOcrPage" Click="OpenSmartPage" AutomationProperties.Name="스캔 글자 읽기">
+         <StackPanel><TextBlock Text="스캔 글자 읽기" FontWeight="SemiBold"/><TextBlock Text="스캔 문서의 글자를 인식해 검색할 수 있게 합니다." TextWrapping="Wrap" Margin="0,3,0,0"/></StackPanel>
+        </Button>
+        <Button Style="{StaticResource SmartAction}" Tag="SmartSummaryPage" Click="OpenSmartPage" AutomationProperties.Name="현재 문서 요약">
+         <StackPanel><TextBlock Text="현재 문서 요약" FontWeight="SemiBold"/><TextBlock Text="지금 보고 있는 문서의 주요 내용을 정리합니다." TextWrapping="Wrap" Margin="0,3,0,0"/></StackPanel>
+        </Button>
+        <Expander x:Name="SmartMoreTools" Header="더 많은 도구" Margin="0,5,0,0">
+         <WrapPanel Margin="0,8,0,0">
+          <Button Content="문서 점검" Tag="SmartQualityPage" Click="OpenSmartPage" Padding="8,5" Margin="0,0,6,6"/>
+          <Button Content="문서 비교" Tag="SmartComparePage" Click="OpenSmartPage" Padding="8,5" Margin="0,0,6,6"/>
+          <Button Content="폴더 자동 변환" Tag="SmartAutomationPage" Click="OpenSmartPage" Padding="8,5" Margin="0,0,0,6"/>
+         </WrapPanel>
+        </Expander>
+       </StackPanel>
+      </ScrollViewer>
+     </TabItem>
+     <TabItem x:Name="SmartOcrPage" Header="스캔 글자 읽기">
+      <StackPanel Margin="8">
+       <TextBlock x:Name="OcrDocument" TextWrapping="Wrap" Margin="0,0,0,8"/>
+       <TextBlock Text="인식한 글자는 검색하거나 복사할 수 있습니다." TextWrapping="Wrap" Margin="0,0,0,12"/>
+       <Button Content="글자 읽기 시작 (OCR)" Click="RunOcr" Padding="10,5" HorizontalAlignment="Left"/>
+       <TextBlock x:Name="OcrNotice" TextWrapping="Wrap" Foreground="#607080" Margin="0,12,0,0"/>
+      </StackPanel>
+     </TabItem>
+     <TabItem x:Name="SmartQualityPage" Header="문서 점검"><Grid Margin="8"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+      <Button Content="문서 점검" Click="RefreshQuality" HorizontalAlignment="Left" Padding="10,5" Margin="0,0,0,8"/>
       <TextBlock x:Name="QualityNotice" Grid.Row="1" TextWrapping="Wrap" Foreground="#607080" Margin="0,0,0,8"/>
       <ListBox x:Name="QualityList" Grid.Row="2" MouseDoubleClick="OpenEvidence" ItemTemplate="{StaticResource SmartEvidenceTemplate}" ItemContainerStyle="{StaticResource SmartEvidenceItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
      </Grid></TabItem>
-     <TabItem Header="검색"><Grid Margin="8"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-      <DockPanel><Button Content="검색" Click="SearchDocuments" DockPanel.Dock="Right" Padding="10,5" Margin="8,0,0,8"/><TextBox x:Name="SearchQuery" Margin="0,0,0,8" VerticalContentAlignment="Center"/></DockPanel>
-      <TextBlock x:Name="SearchNotice" Grid.Row="1" TextWrapping="Wrap" Foreground="#607080" Margin="0,0,0,8"/>
-      <ListBox x:Name="SearchResults" Grid.Row="2" MouseDoubleClick="OpenEvidence" ItemTemplate="{StaticResource SmartEvidenceTemplate}" ItemContainerStyle="{StaticResource SmartEvidenceItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
-     </Grid></TabItem>
-     <TabItem Header="비교"><Grid Margin="8"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+     <TabItem x:Name="SmartComparePage" Header="문서 비교"><Grid Margin="8"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
       <DockPanel><Button Content="현재 문서와 비교" Click="CompareDocuments" DockPanel.Dock="Right" Padding="10,5" Margin="8,0,0,8"/><ComboBox x:Name="CompareTarget" DisplayMemberPath="Name" Margin="0,0,0,8"/></DockPanel>
       <TextBlock x:Name="CompareNotice" Grid.Row="1" TextWrapping="Wrap" Foreground="#607080" Margin="0,0,0,8"/>
       <ListBox x:Name="CompareResults" Grid.Row="2" MouseDoubleClick="OpenEvidence" ItemTemplate="{StaticResource SmartEvidenceTemplate}" ItemContainerStyle="{StaticResource SmartEvidenceItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
      </Grid></TabItem>
-     <TabItem Header="요약·질문"><Grid Margin="8"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-      <TextBox x:Name="Question" MinHeight="42" AcceptsReturn="True" TextWrapping="Wrap" Margin="0,0,0,8" ToolTip="빈 질문은 주요 내용 요약 · 질문을 입력하면 관련 근거를 찾습니다."/>
-      <WrapPanel Grid.Row="1"><Button Content="근거 찾기" Click="ExtractEvidence" Padding="8,5" Margin="0,0,6,6"/><Button Content="로컬 모델" Click="RefreshModels" Padding="8,5" Margin="0,0,6,6"/><ComboBox x:Name="LocalModels" Width="140" Margin="0,0,6,6"/><Button Content="AI 답변" Click="AskLocalAi" Padding="8,5" Margin="0,0,0,6"/></WrapPanel>
+     <TabItem x:Name="SmartSummaryPage" Header="현재 문서 요약"><Grid Margin="8"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+      <StackPanel>
+       <TextBlock x:Name="SummaryDocument" TextWrapping="Wrap" Margin="0,0,0,8"/>
+       <TextBlock Text="질문을 입력하거나, 비워 두고 문서 전체를 요약할 수 있습니다." TextWrapping="Wrap" Margin="0,0,0,4"/>
+       <TextBox x:Name="Question" MinHeight="42" AcceptsReturn="True" TextWrapping="Wrap" Margin="0,0,0,8"/>
+      </StackPanel>
+      <WrapPanel Grid.Row="1"><Button Content="요약·질문 실행" Click="AskLocalAi" Padding="8,5" Margin="0,0,6,6"/><ComboBox x:Name="LocalModels" Width="140" Margin="0,0,6,6" AutomationProperties.Name="요약에 사용할 모델"/><Button x:Name="InstallModelButton" Content="요약 모델 설치" Click="InstallLocalModel" Padding="8,5" Margin="0,0,6,6"/><Button Content="모델 새로고침" Click="RefreshModels" Padding="8,5" Margin="0,0,6,6"/><Button Content="원문 근거 찾기" Click="ExtractEvidence" Padding="8,5" Margin="0,0,0,6"/></WrapPanel>
       <ScrollViewer Grid.Row="2" MaxHeight="150" VerticalScrollBarVisibility="Auto"><TextBlock x:Name="AnswerText" TextWrapping="Wrap" Margin="0,0,0,8"/></ScrollViewer>
       <ListBox x:Name="AnswerResults" Grid.Row="3" MouseDoubleClick="OpenEvidence" ItemTemplate="{StaticResource SmartEvidenceTemplate}" ItemContainerStyle="{StaticResource SmartEvidenceItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
      </Grid></TabItem>
-     <TabItem Header="자동화"><StackPanel Margin="8">
-      <Button Content="입력 폴더" Click="PickWatchFolder" Padding="10,5" HorizontalAlignment="Left"/><TextBlock x:Name="WatchInput" TextWrapping="Wrap" Margin="0,4,0,12"/>
-      <Button Content="저장 폴더" Click="PickExportFolder" Padding="10,5" HorizontalAlignment="Left"/><TextBlock x:Name="WatchOutput" TextWrapping="Wrap" Margin="0,4,0,12"/>
-      <StackPanel Orientation="Horizontal"><Button Content="감시 시작" Click="StartWatching" Padding="10,5" Margin="0,0,8,0"/><Button Content="중지" Click="StopWatching" Padding="10,5"/></StackPanel>
+     <TabItem x:Name="SmartAutomationPage" Header="폴더 자동 변환"><StackPanel Margin="8">
+      <Button Content="원본을 넣을 폴더 선택" Click="PickWatchFolder" Padding="10,5" HorizontalAlignment="Left"/><TextBlock x:Name="WatchInput" TextWrapping="Wrap" Margin="0,4,0,12"/>
+      <Button Content="PDF를 저장할 폴더 선택" Click="PickExportFolder" Padding="10,5" HorizontalAlignment="Left"/><TextBlock x:Name="WatchOutput" TextWrapping="Wrap" Margin="0,4,0,12"/>
+      <StackPanel Orientation="Horizontal"><Button Content="자동 변환 시작" Click="StartWatching" Padding="10,5" Margin="0,0,8,0"/><Button Content="중지" Click="StopWatching" Padding="10,5"/></StackPanel>
       <TextBlock x:Name="WatchNotice" TextWrapping="Wrap" Margin="0,12,0,0" Foreground="#607080"/>
      </StackPanel></TabItem>
     </TabControl>
+    </DockPanel>
    </Border>
   </Popup>
  </Grid>
